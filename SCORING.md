@@ -14,3 +14,12 @@ Rule: the AI only GRADES small things (0-5). Every final number is computed in c
 
 Deploy after changing: `supabase functions deploy score-interview interview-chat analyze-resume ats-check fit-check`
 Tests: `npm test`
+
+## Coding practice (`/practice`)
+
+- 10 problems in `src/lib/codingProblems.ts`, each with visible example tests and hidden tests.
+- Code runs **in the browser**: JavaScript in a Web Worker, Python via Pyodide (downloaded from jsDelivr on first use). Code that runs longer than 3 seconds is killed.
+- **Score = tests passed / total tests** (visible + hidden). No AI is involved. "Run" checks examples only; "Submit" runs everything and saves to `coding_submissions`.
+- Every expected answer is verified in `src/test/codingProblems.test.ts` against reference solutions (kept in `src/test/`, never shipped to users).
+- To add a problem: add an entry to `PROBLEMS`, add its reference solution to `src/test/codingReferences.ts`, run `npm test`.
+- Needs the migration `supabase/migrations/20261213090000_coding_submissions.sql` (run `supabase db push`).

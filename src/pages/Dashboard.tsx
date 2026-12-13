@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Activity, BookOpen, Clock, TrendingUp, Loader2, Target, ArrowRight,Trash2,ListChecks, Github } from "lucide-react";
 import { Link } from "react-router-dom";
+import CodingCard from "@/components/CodingCard";
 import Navbar from "@/components/Navbar";
 import StatCard from "@/components/StatCard";
 import { Badge } from "@/components/ui/badge";
@@ -213,6 +214,8 @@ const deleteGh = async (id: string) => {
           <StatCard label="Completed" value={completed.length} icon={<Clock className="h-5 w-5" />} />
           <StatCard label="Roles Practiced" value={uniqueRoles} icon={<BookOpen className="h-5 w-5" />} />
         </div>
+
+        <CodingCard />
 
         {/* Charts Row */}
         {(radarData.length > 0 || trendData.length > 0 || roleData.length > 0) && (

@@ -16,6 +16,8 @@ import Admin from "./pages/Admin";
 import NotFound from "./pages/NotFound";
 import GitHubAnalyzer from "./pages/GitHubAnalyzer";
 import Roadmap from "./pages/Roadmap";
+import CodePractice from "./pages/CodePractice";
+import CodeWorkspace from "./pages/CodeWorkspace";
 
 const queryClient = new QueryClient();
 
@@ -35,6 +37,8 @@ const App = () => (
               <Route path="/results" element={<ProtectedRoute><Results /></ProtectedRoute>} />
               <Route path="/admin" element={<ProtectedRoute adminOnly><Admin /></ProtectedRoute>} />
               <Route path="/github" element={<ProtectedRoute><GitHubAnalyzer /></ProtectedRoute>} />
+              <Route path="/practice" element={<ProtectedRoute><CodePractice /></ProtectedRoute>} />
+              <Route path="/practice/:id" element={<ProtectedRoute><CodeWorkspace /></ProtectedRoute>} />
               <Route path="*" element={<NotFound />} />
               <Route path="/roadmap" element={<ProtectedRoute><Roadmap /></ProtectedRoute>} />
             </Routes>

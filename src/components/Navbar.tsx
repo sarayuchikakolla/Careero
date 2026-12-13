@@ -13,6 +13,7 @@ const Navbar = () => {
   const navItems = [
     { label: "Dashboard", path: "/dashboard" },
     { label: "Interview", path: "/interview" },
+    { label: "Coding", path: "/practice" },
     { label: "ATS Checker", path: "/ats-checker" },
     { label: "GitHub", path: "/github" },
     { label: "Results", path: "/results" },
@@ -40,7 +41,7 @@ const Navbar = () => {
               key={item.path}
               to={item.path}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                location.pathname === item.path
+                (location.pathname === item.path || (item.path === "/practice" && location.pathname.startsWith("/practice/")))
                   ? "bg-primary/10 text-primary"
                   : "text-muted-foreground hover:text-foreground hover:bg-muted"
               }`}
