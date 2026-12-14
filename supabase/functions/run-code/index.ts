@@ -191,5 +191,5 @@ Deno.serve(async (req) => {
     console.error("run-code error:", e);
     return json({ error: e instanceof Error ? e.message : "Unexpected error" }, 500);
   }
-});y
+});
 
