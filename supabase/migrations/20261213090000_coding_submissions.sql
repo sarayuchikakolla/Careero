@@ -1,31 +1,10 @@
--- Coding practice submissions. Score = tests passed / total tests (computed in the browser runner).
-CREATE TABLE IF NOT EXISTS public.coding_submissions (
-  id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
-  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
-  problem_id TEXT NOT NULL,
-  language TEXT NOT NULL CHECK (language IN ('javascript', 'python')),
-  code TEXT NOT NULL,
-  passed INTEGER NOT NULL CHECK (passed >= 0),
-  total INTEGER NOT NULL CHECK (total > 0),
-  score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
-  solved BOOLEAN NOT NULL DEFAULT false,
-  seconds_spent INTEGER,
-  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
-);
+-- Live coding now supports 16 languages (C, C++, Java, Python, JavaScript, TypeScript, C#, Go, Kotlin, Rust,
+-- Swift, PHP, Ruby, Scala, Dart, R). The original table only allowed 'javascript' and 'python'.
+ALTER TABLE public.coding_submissions DROP CONSTRAINT IF EXISTS coding_submissions_language_check;
+ALTER TABLE public.coding_submissions
+  ADD CONSTRAINT coding_submissions_language_check CHECK (char_length(language) BETWEEN 1 AND 30);
 
-CREATE INDEX IF NOT EXISTS coding_submissions_user_problem_idx
-  ON public.coding_submissions (user_id, problem_id, created_at DESC);
-
-ALTER TABLE public.coding_submissions ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Users can view own submissions"
-  ON public.coding_submissions FOR SELECT
-  USING (auth.uid() = user_id);
-
-CREATE POLICY "Users can insert own submissions"
-  ON public.coding_submissions FOR INSERT
-  WITH CHECK (auth.uid() = user_id);
-
-CREATE POLICY "Users can delete own submissions"
-  ON public.coding_submissions FOR DELETE
-  USING (auth.uid() = user_id);
+-- OPTIONAL hardening: submissions are now saved by the run-code edge function (service role), so browsers
+-- no longer need INSERT access. Removing it stops anyone from inserting a fake score. If you run this,
+-- the browser fallback save in CodeWorkspace stops working, which is fine once run-code saves correctly.
+-- DROP POLICY IF EXISTS "Users can insert own submissions" ON public.coding_submissions;

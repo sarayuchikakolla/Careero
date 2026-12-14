@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { CheckCircle2, Code2, Loader2, Circle, CircleDot } from "lucide-react";
+import { CheckCircle2, Circle, CircleDot, Code2, Loader2, Search, Shuffle } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { PROBLEMS, type Difficulty } from "@/lib/codingProblems";
+import { CATEGORIES, PROBLEMS, type Difficulty } from "@/lib/codingProblems";
+import { LANGUAGES } from "@/lib/codeLanguages";
 import { codingSummary, progressByProblem, type Submission } from "@/lib/codingStats";
 
 const diffColor: Record<Difficulty, string> = {
@@ -16,11 +18,17 @@ const diffColor: Record<Difficulty, string> = {
   Hard: "bg-red-500/10 text-red-600 dark:text-red-400",
 };
 
+type StatusFilter = "All" | "Todo" | "Attempted" | "Solved";
+
 const CodePractice = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [subs, setSubs] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"All" | Difficulty>("All");
+  const [query, setQuery] = useState("");
+  const [difficulty, setDifficulty] = useState<"All" | Difficulty>("All");
+  const [category, setCategory] = useState("All");
+  const [status, setStatus] = useState<StatusFilter>("All");
 
   useEffect(() => {
     if (!user) return;
@@ -37,7 +45,33 @@ const CodePractice = () => {
 
   const progress = useMemo(() => progressByProblem(subs), [subs]);
   const summary = useMemo(() => codingSummary(subs, PROBLEMS.length), [subs]);
-  const shown = PROBLEMS.filter((p) => filter === "All" || p.difficulty === filter);
+
+  const byDifficulty = useMemo(() => (["Easy", "Medium", "Hard"] as Difficulty[]).map((d) => {
+    const all = PROBLEMS.filter((p) => p.difficulty === d);
+    return { d, solved: all.filter((p) => progress[p.id]?.solved).length, total: all.length };
+  }), [progress]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return PROBLEMS.filter((p) => {
+      const pr = progress[p.id];
+      if (difficulty !== "All" && p.difficulty !== difficulty) return false;
+      if (category !== "All" && p.category !== category) return false;
+      if (status === "Solved" && !pr?.solved) return false;
+      if (status === "Attempted" && !(pr && !pr.solved)) return false;
+      if (status === "Todo" && pr) return false;
+      if (q && !(p.title.toLowerCase().includes(q) || p.topics.some((t) => t.toLowerCase().includes(q)) || p.category.toLowerCase().includes(q))) return false;
+      return true;
+    });
+  }, [query, difficulty, category, status, progress]);
+
+  const surprise = () => {
+    const pool = PROBLEMS.filter((p) => !progress[p.id]?.solved);
+    const pick = (pool.length ? pool : PROBLEMS)[Math.floor(Math.random() * (pool.length || PROBLEMS.length))];
+    navigate(`/practice/${pick.id}`);
+  };
+
+  const select = "h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground";
 
   return (
     <div className="min-h-screen bg-background">
@@ -48,58 +82,65 @@ const CodePractice = () => {
             <Code2 className="h-7 w-7 text-primary" /> Coding Practice
           </h1>
           <p className="mt-1 text-muted-foreground">
-            Solve real interview problems in JavaScript or Python. Your score is the share of test cases your code passes.
+            {PROBLEMS.length} placement-style problems in {LANGUAGES.length} languages ({LANGUAGES.slice(0, 5).map((l) => l.label.replace(" (Node.js)", "")).join(", ")} and more).
+            Write a full program that reads input and prints the answer, just like HackerRank or CodeChef. Your score is the share of test cases passed.
           </p>
         </motion.div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <div className="mt-6 grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {[
             ["Solved", `${summary.solved} / ${summary.total}`],
             ["Attempted", String(summary.attempted)],
             ["Avg. best score", summary.avgBest === null ? "—" : `${summary.avgBest}%`],
+            ...byDifficulty.map(({ d, solved, total }) => [d, `${solved} / ${total}`]),
           ].map(([label, value]) => (
-            <div key={label} className="rounded-xl border border-border bg-card p-5">
-              <div className="text-2xl font-bold text-foreground">{value}</div>
+            <div key={label} className="rounded-xl border border-border bg-card p-4">
+              <div className="text-xl font-bold text-foreground">{value}</div>
               <div className="text-sm text-muted-foreground">{label}</div>
             </div>
           ))}
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-2">
-          {(["All", "Easy", "Medium", "Hard"] as const).map((f) => (
-            <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} onClick={() => setFilter(f)}>
-              {f}
-            </Button>
-          ))}
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[14rem] flex-1 sm:max-w-sm">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search problems or topics…" className="h-9 pl-9" />
+          </div>
+          <select className={select} value={difficulty} onChange={(e) => setDifficulty(e.target.value as "All" | Difficulty)} aria-label="Difficulty">
+            {["All", "Easy", "Medium", "Hard"].map((d) => (<option key={d} value={d}>{d === "All" ? "All difficulties" : d}</option>))}
+          </select>
+          <select className={select} value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+            <option value="All">All categories</option>
+            {CATEGORIES.map((c) => (<option key={c} value={c}>{c}</option>))}
+          </select>
+          <select className={select} value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Status">
+            {["All", "Todo", "Attempted", "Solved"].map((s) => (<option key={s} value={s}>{s === "All" ? "Any status" : s}</option>))}
+          </select>
+          <Button size="sm" variant="outline" className="gap-2" onClick={surprise}><Shuffle className="h-4 w-4" /> Surprise me</Button>
         </div>
+        <p className="mt-3 text-sm text-muted-foreground">Showing {shown.length} of {PROBLEMS.length} problems</p>
 
         {loading ? (
           <div className="flex justify-center pt-16"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>
+        ) : shown.length === 0 ? (
+          <p className="mt-10 text-center text-muted-foreground">No problems match these filters.</p>
         ) : (
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {shown.map((p, i) => {
+          <div className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {shown.map((p) => {
               const pr = progress[p.id];
               return (
-                <motion.div key={p.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
-                  <Link to={`/practice/${p.id}`} className="block rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50">
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-semibold text-foreground">{p.title}</h3>
-                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${diffColor[p.difficulty]}`}>{p.difficulty}</span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {p.topics.map((t) => (<Badge key={t} variant="secondary" className="text-xs">{t}</Badge>))}
-                    </div>
-                    <div className="mt-4 flex items-center gap-2 text-sm">
-                      {pr?.solved ? (
-                        <><CheckCircle2 className="h-4 w-4 text-green-500" /><span className="text-green-600 dark:text-green-400">Solved</span></>
-                      ) : pr ? (
-                        <><CircleDot className="h-4 w-4 text-yellow-500" /><span className="text-muted-foreground">Best {pr.bestScore}% · {pr.attempts} attempt{pr.attempts > 1 ? "s" : ""}</span></>
-                      ) : (
-                        <><Circle className="h-4 w-4 text-muted-foreground" /><span className="text-muted-foreground">Not attempted</span></>
-                      )}
-                    </div>
-                  </Link>
-                </motion.div>
+                <Link key={p.id} to={`/practice/${p.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-muted/50">
+                  <span className="w-5 shrink-0">
+                    {pr?.solved ? <CheckCircle2 className="h-5 w-5 text-green-500" /> : pr ? <CircleDot className="h-5 w-5 text-yellow-500" /> : <Circle className="h-5 w-5 text-muted-foreground" />}
+                  </span>
+                  <span className="min-w-0 flex-1 font-medium text-foreground">{p.title}</span>
+                  <span className="hidden gap-1.5 md:flex">
+                    {p.topics.slice(0, 2).map((t) => (<Badge key={t} variant="secondary" className="text-xs">{t}</Badge>))}
+                  </span>
+                  <span className="hidden w-40 text-xs text-muted-foreground sm:block">{p.category}</span>
+                  <span className="w-24 text-xs text-muted-foreground">{pr ? (pr.solved ? "Solved" : `Best ${pr.bestScore}%`) : ""}</span>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${diffColor[p.difficulty]}`}>{p.difficulty}</span>
+                </Link>
               );
             })}
           </div>
