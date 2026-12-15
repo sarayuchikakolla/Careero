@@ -53,6 +53,69 @@ export type Database = {
         }
         Relationships: []
       }
+      interview_recordings: {
+        Row: {
+          id: string
+          session_id: string
+          user_id: string
+          recording_type: "camera" | "screen" | "both"
+          file_path: string
+          public_url: string
+          duration_seconds: number
+          file_size_bytes: number
+          mime_type: string
+          status: "recording" | "processing" | "completed" | "failed"
+          metadata: Json
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          session_id: string
+          user_id: string
+          recording_type: "camera" | "screen" | "both"
+          file_path: string
+          public_url: string
+          duration_seconds: number
+          file_size_bytes: number
+          mime_type?: string
+          status?: "recording" | "processing" | "completed" | "failed"
+          metadata?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          session_id?: string
+          user_id?: string
+          recording_type?: "camera" | "screen" | "both"
+          file_path?: string
+          public_url?: string
+          duration_seconds?: number
+          file_size_bytes?: number
+          mime_type?: string
+          status?: "recording" | "processing" | "completed" | "failed"
+          metadata?: Json
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "interview_recordings_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "interview_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_recordings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_roles"
+            referencedColumns: ["user_id"]
+          }
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -79,7 +142,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_session_recordings: {
+        Args: { p_session_id: string }
+        Returns: {
+          id: string
+          recording_type: string
+          public_url: string
+          duration_seconds: number
+          file_size_bytes: number
+          mime_type: string
+          created_at: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

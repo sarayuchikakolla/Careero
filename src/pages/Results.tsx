@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Award, TrendingUp, AlertTriangle, Lightbulb, Loader2, ArrowLeft } from "lucide-react";
+import { Award, TrendingUp, AlertTriangle, Lightbulb, Loader2, ArrowLeft, Video, Monitor, Download, Play } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { scoreInterview } from "@/lib/ai";
+import { scoreInterview, getSessionRecordings, type VideoRecording } from "@/lib/ai";
 import { isVerifiedScore, scoreLabel } from "@/lib/scores";
 import { useToast } from "@/hooks/use-toast";
 
@@ -20,6 +21,8 @@ const Results = () => {
   const [loading, setLoading] = useState(true);
   const [rescoring, setRescoring] = useState(false);
   const [scoreError, setScoreError] = useState<string | null>(null);
+  const [recordings, setRecordings] = useState<VideoRecording[]>([]);
+  const [recordingsLoading, setRecordingsLoading] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -37,6 +40,19 @@ const Results = () => {
     };
     load();
   }, [user, sessionId]);
+
+  // Load recordings when session is loaded
+  useEffect(() => {
+    if (session?.id) {
+      const loadRecordings = async () => {
+        setRecordingsLoading(true);
+        const recs = await getSessionRecordings(session.id);
+        setRecordings(recs);
+        setRecordingsLoading(false);
+      };
+      loadRecordings();
+    }
+  }, [session?.id]);
 
   if (loading) {
     return (
@@ -288,6 +304,76 @@ const Results = () => {
     <Button className="gradient-primary text-primary-foreground border-0 hover:opacity-90">Build my roadmap</Button>
   </Link>
 </div>
+
+        {/* Video Recordings */}
+        {recordings.length > 0 && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="mt-8 rounded-xl border border-border bg-card p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <Video className="h-5 w-5 text-primary" /> Video Recordings
+              </h3>
+              <span className="text-xs text-muted-foreground">{recordings.length} recording{recordings.length !== 1 ? "s" : ""}</span>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {recordings.map((rec) => (
+                <Card key={rec.id} className="overflow-hidden">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-sm capitalize flex items-center gap-1">
+                        {rec.recording_type === "camera" && <Video className="h-4 w-4" />}
+                        {rec.recording_type === "screen" && <Monitor className="h-4 w-4" />}
+                        {rec.recording_type === "both" && (
+                          <>
+                            <Video className="h-4 w-4" />
+                            <Monitor className="h-4 w-4 ml-1 -mt-1" style={{ opacity: 0.6 }} />
+                          </>
+                        )}
+                        {rec.recording_type}
+                      </CardTitle>
+                      <Badge variant="secondary" className="text-xs">
+                        {Math.floor(rec.duration_seconds / 60)}:{String(rec.duration_seconds % 60).padStart(2, "0")}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="relative aspect-video bg-black/20 rounded-lg overflow-hidden">
+                      <video
+                        src={rec.public_url}
+                        controls
+                        className="w-full h-full object-contain"
+                        preload="metadata"
+                      />
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                      <span>{(rec.file_size_bytes / 1024 / 1024).toFixed(1)} MB</span>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={rec.public_url}
+                          download={`interview-${rec.recording_type}-${rec.id.slice(0, 8)}.webm`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Button variant="ghost" size="icon" className="h-7 w-7">
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        </a>
+                        <a
+                          href={rec.public_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Button variant="ghost" size="icon" className="h-7 w-7">
+                            <Play className="h-4 w-4" />
+                          </Button>
+                        </a>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </motion.div>
+        )}
 
         {/* Chat transcript */}
         {messages.length > 0 && (

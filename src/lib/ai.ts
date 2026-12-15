@@ -361,3 +361,111 @@ export async function scoreInterview(input: {
   if (!payload?.scores) throw new Error("No scores returned");
   return payload.scores;
 }
+
+// ── Video Interview Recordings ────────────────────────────────
+
+export interface VideoRecording {
+  id: string;
+  session_id: string;
+  user_id: string;
+  recording_type: "camera" | "screen" | "both";
+  file_path: string;
+  public_url: string;
+  duration_seconds: number;
+  file_size_bytes: number;
+  mime_type: string;
+  status: "recording" | "processing" | "completed" | "failed";
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SaveRecordingInput {
+  sessionId: string;
+  recordingType: "camera" | "screen" | "both";
+  filePath: string;
+  publicUrl: string;
+  durationSeconds: number;
+  fileSizeBytes: number;
+  mimeType?: string;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * Save video recording metadata to the interview_recordings table
+ */
+export async function saveVideoRecording(input: SaveRecordingInput): Promise<VideoRecording | null> {
+  try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return null;
+
+    const { data, error } = await supabase
+      .from("interview_recordings")
+      .insert({
+        session_id: input.sessionId,
+        user_id: session.user.id,
+        recording_type: input.recordingType,
+        file_path: input.filePath,
+        public_url: input.publicUrl,
+        duration_seconds: input.durationSeconds,
+        file_size_bytes: input.fileSizeBytes,
+        mime_type: input.mimeType || "video/webm",
+        metadata: input.metadata || {},
+        status: "completed",
+      })
+      .select()
+      .single();
+
+    if (error) {
+      console.error("saveVideoRecording:", error.message);
+      return null;
+    }
+    return data as VideoRecording;
+  } catch (e) {
+    console.error("saveVideoRecording error:", e);
+    return null;
+  }
+}
+
+/**
+ * Get all recordings for a session
+ */
+export async function getSessionRecordings(sessionId: string): Promise<VideoRecording[]> {
+  try {
+    const { data, error } = await supabase
+      .from("interview_recordings")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      console.error("getSessionRecordings:", error.message);
+      return [];
+    }
+    return (data as VideoRecording[]) || [];
+  } catch (e) {
+    console.error("getSessionRecordings error:", e);
+    return [];
+  }
+}
+
+/**
+ * Delete a recording
+ */
+export async function deleteRecording(recordingId: string): Promise<boolean> {
+  try {
+    const { error } = await supabase
+      .from("interview_recordings")
+      .delete()
+      .eq("id", recordingId);
+
+    if (error) {
+      console.error("deleteRecording:", error.message);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("deleteRecording error:", e);
+    return false;
+  }
+}
