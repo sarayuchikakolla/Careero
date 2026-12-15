@@ -5,7 +5,7 @@ import {
   VideoOff,
   Monitor,
   MonitorOff,
-  RecordCircle,
+  Circle,
   Square,
   Loader2,
   AlertCircle,
@@ -763,7 +763,7 @@ const VideoInterview = ({
                   disabled={isInitializing || isAnyRecording}
                   className="gap-1 gradient-primary text-primary-foreground border-0 hover:opacity-90"
                 >
-                  <RecordCircle className="h-4 w-4" /> Record
+                  <Circle className="h-4 w-4" /> Record
                 </Button>
               )}
               {cameraState.blob && !currentState.isRecording && (
@@ -833,7 +833,7 @@ const VideoInterview = ({
                   disabled={isInitializing || isAnyRecording}
                   className="gap-1 gradient-primary text-primary-foreground border-0 hover:opacity-90"
                 >
-                  <RecordCircle className="h-4 w-4" /> Record
+                  <Circle className="h-4 w-4" /> Record
                 </Button>
               )}
               {screenState.blob && !currentState.isRecording && (
@@ -903,7 +903,7 @@ const VideoInterview = ({
                   disabled={isInitializing || isAnyRecording}
                   className="gap-1 gradient-primary text-primary-foreground border-0 hover:opacity-90"
                 >
-                  <RecordCircle className="h-4 w-4" /> Record Both
+                  <Circle className="h-4 w-4" /> Record Both
                 </Button>
               )}
               {combinedState.blob && !currentState.isRecording && (

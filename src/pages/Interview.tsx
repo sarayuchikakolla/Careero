@@ -718,36 +718,56 @@ const Interview = () => {
     }
   };
 
-  const beginInterview = async () => {
-    if (!selectedRole) return;
-    setFit(null);
-    const plan = livePlan;
-    setActivePlan(plan);
-    setCompleted(false);
-    timeUpFiredRef.current = false;
-    startedAtRef.current = Date.now();
-    setSecondsLeft(plan.totalMinutes * 60);
-    setStarted(true);
+  
+const beginInterview = async () => {
+  if (!selectedRole) return;
 
-    // For video mode, don't start text streaming - VideoInterview component handles it
-    if (interviewMode !== "video") {
-      setIsStreaming(true);
-      const sid = await createSession();
-      setSessionId(sid);
-      runStream(
-        [],
-        (text) => {
-          if (sid) updateSession(sid, [{ role: "assistant", content: text }]);
-        },
-        { plan },
-      );
-    } else {
-      // For video mode, just create the session
-      const sid = await createSession();
-      setSessionId(sid);
-      setShowModeSelector(false);
-    }
-  };
+  setFit(null);
+
+  const plan = livePlan;
+  setActivePlan(plan);
+  setCompleted(false);
+  setMessages([]);
+  setInput("");
+
+  timeUpFiredRef.current = false;
+  startedAtRef.current = Date.now();
+
+  setSecondsLeft(plan.totalMinutes * 60);
+  setStarted(true);
+  setShowModeSelector(false);
+  setIsStreaming(true);
+
+  try {
+    // Create one session for Text, Voice and Video.
+    const sid = await createSession();
+    setSessionId(sid);
+
+    // IMPORTANT: Start the AI for ALL interview modes.
+    runStream(
+      [],
+      (text) => {
+        if (sid) {
+          updateSession(sid, [
+            { role: "assistant", content: text },
+          ]);
+        }
+      },
+      { plan },
+    );
+  } catch (error) {
+    console.error("Interview start failed:", error);
+    setIsStreaming(false);
+    setStarted(false);
+
+    toast({
+      title: "Could not start interview",
+      description: "Please try again.",
+      variant: "destructive",
+    });
+  }
+};
+
 
   const sendAnswer = async () => {
     if (!input.trim() || isStreaming || completed) return;
@@ -1372,8 +1392,17 @@ const Interview = () => {
               </div>
             </div>
 
-            {/* Chat */}
-            <div className="flex-1 overflow-y-auto space-y-4 mb-4 rounded-xl border border-border bg-card p-4 min-h-[400px] max-h-[60vh]">
+            {/* Interview workspace: one shared AI conversation + optional video panel */}
+            <div
+              className={
+                interviewMode === "video"
+                  ? "grid grid-cols-1 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)] gap-4 items-start"
+                  : "flex flex-col flex-1 min-h-0"
+              }
+            >
+              {/* Shared AI conversation for Text, Voice and Video */}
+              <div className="min-w-0">
+                <div className="flex-1 overflow-y-auto space-y-4 mb-4 rounded-xl border border-border bg-card p-4 min-h-[400px] max-h-[60vh]">
               <AnimatePresence mode="popLayout">
                 {messages.map((msg, i) => (
                   <motion.div
@@ -1439,259 +1468,97 @@ const Interview = () => {
                   </div>
                 </div>
               )}
-              <div ref={chatEndRef} />
-            </div>
+                  <div ref={chatEndRef} />
+                </div>
+              </div>
 
-            {/* Video Interview Mode */}
-            {interviewMode === "video" && (
-              <VideoInterview
+              {/* Video recording panel appears beside the same AI chat */}
+              {interviewMode === "video" && (
+                <div className="min-w-0">
+                  <VideoInterview
                 role={selectedRole}
                 company={selectedCompany !== "general" ? selectedCompany : undefined}
                 sessionId={sessionId || undefined}
-                onEnd={() => {
-                  endInterview();
-                  setShowModeSelector(true);
-                }}
-                onRecordingComplete={(url, type) => {
-                  console.log(`${type} recording saved:`, url);
-                }}
-              />
-            )}
-
-            {/* Text/Voice Interview Mode */}
-            {interviewMode !== "video" && (
-              <>
-                {/* Top bar */}
-                <div className="mb-4 flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-lg font-semibold text-foreground">
-                      Live Interview
-                    </h1>
-                    <Badge variant="secondary">{selectedRole}</Badge>
-                    {selectedCompany !== "general" && (
-                      <Badge
-                        variant="outline"
-                        className="text-xs bg-primary/10 text-primary border-primary/20"
-                      >
-                        🏢 {COMPANY_LABELS[selectedCompany]}
-                      </Badge>
-                    )}
-                    {jobDescription.trim() && (
-                      <Badge
-                        variant="outline"
-                        className="text-xs bg-accent/10 text-accent-foreground border-accent/20"
-                      >
-                        📋 JD-based
-                      </Badge>
-                    )}
-                    {resumeAnalysis && (
-                      <Badge variant="outline" className="text-xs">
-                        Resume Loaded
-                      </Badge>
-                    )}
-                    {activePlan && (
-                      <Badge variant="outline" className="text-xs">
-                        {activePlan.levelLabel}
-                      </Badge>
-                    )}
-                    {voiceMode && (
-                      <Badge
-                        variant="outline"
-                        className="text-xs bg-green-500/10 text-green-600 border-green-200"
-                      >
-                        🎙 Voice
-                      </Badge>
-                    )}
-                    {interviewMode === "voice" && (
-                      <Badge
-                        variant="outline"
-                        className="text-xs bg-blue-500/10 text-blue-600 border-blue-200"
-                      >
-                        🎤 Voice Mode
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex gap-2 items-center">
-                    {secondsLeft !== null && (
-                      <span
-                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-mono font-semibold tabular-nums ${
-                          completed
-                            ? "border-border text-muted-foreground"
-                            : secondsLeft <= 60
-                              ? "border-destructive/40 bg-destructive/10 text-destructive animate-pulse"
-                              : secondsLeft <= 300
-                                ? "border-warning/40 bg-warning/10 text-warning"
-                                : "border-border text-foreground"
-                        }`}
-                      >
-                        <Clock className="h-4 w-4" />
-                        {completed ? "Finished" : formatClock(secondsLeft)}
-                      </span>
-                    )}
-                    {ttsSupported && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setAutoSpeak((v) => !v)}
-                      >
-                        {autoSpeak ? (
-                          <Volume2 className="h-4 w-4" />
-                        ) : (
-                          <VolumeX className="h-4 w-4" />
-                        )}
-                      </Button>
-                    )}
-                    <Button variant="outline" size="sm" onClick={endInterview}>
-                      End Interview
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={reset}>
-                      <RotateCcw className="h-4 w-4 mr-1" /> New
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Chat */}
-                <div className="flex-1 overflow-y-auto space-y-4 mb-4 rounded-xl border border-border bg-card p-4 min-h-[400px] max-h-[60vh]">
-                  <AnimatePresence mode="popLayout">
-                    {messages.map((msg, i) => (
-                      <motion.div
-                        key={i}
-                        initial={{ opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className={`flex gap-3 ${msg.role === "user" ? "justify-end" : ""}`}
-                      >
-                        {msg.role === "assistant" && (
-                          <div className="shrink-0 rounded-full gradient-primary p-2 h-8 w-8 flex items-center justify-center mt-1">
-                            <Bot className="h-4 w-4 text-primary-foreground" />
-                          </div>
-                        )}
-                        <div
-                          className={`max-w-[78%] rounded-xl px-4 py-3 text-sm leading-relaxed ${
-                            msg.role === "user"
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-foreground"
-                          }`}
-                        >
-                          {msg.role === "assistant" ? (
-                            <div className="prose prose-sm dark:prose-invert max-w-none [&>p]:mb-2 [&>ul]:mb-2">
-                              <ReactMarkdown>{cleanMessage(msg.content)}</ReactMarkdown>
-                            </div>
-                          ) : (
-                            <p className="whitespace-pre-wrap">{msg.content}</p>
-                          )}
-                          {msg.role === "assistant" &&
-                            ttsSupported &&
-                            !isStreaming && (
-                              <button
-                                onClick={() =>
-                                  isSpeaking ? stopSpeaking() : speak(cleanMessage(msg.content))
-                                }
-                                className="mt-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                              >
-                                {isSpeaking ? "⏹ Stop" : "🔊 Listen"}
-                              </button>
-                            )}
-                        </div>
-                        {msg.role === "user" && (
-                          <div className="shrink-0 rounded-full bg-secondary p-2 h-8 w-8 flex items-center justify-center mt-1">
-                            <User className="h-4 w-4 text-secondary-foreground" />
-                          </div>
-                        )}
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-
-                  {isStreaming && messages.length === 0 && (
-                    <div className="flex gap-3">
-                      <div className="shrink-0 rounded-full gradient-primary p-2 h-8 w-8 flex items-center justify-center">
-                        <Bot className="h-4 w-4 text-primary-foreground" />
-                      </div>
-                      <div className="flex items-center gap-2 rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Preparing your
-                        {selectedCompany !== "general"
-                          ? ` ${COMPANY_LABELS[selectedCompany]}`
-                          : ""}{" "}
-                        interview...
-                      </div>
-                    </div>
-                  )}
-                  <div ref={chatEndRef} />
-                </div>
-
-                {/* Interview finished banner */}
-                {completed && (
-                  <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3">
-                    <span className="flex items-center gap-2 text-sm text-foreground">
-                      <CheckCircle2 className="h-4 w-4 text-primary" /> The
-                      interview is over. Open the results to see your scores.
-                    </span>
-                    <Button
-                      size="sm"
-                      onClick={endInterview}
-                      className="gradient-primary text-primary-foreground border-0 hover:opacity-90"
-                    >
-                      View Results
-                    </Button>
-                  </div>
-                )}
-
-                {/* Input */}
-                <div className="flex gap-2 items-end">
-                  {voiceMode && sttSupported && (
-                    <Button
-                      onClick={() =>
-                        isListening ? stopListening() : startListening()
-                      }
-                      variant={isListening ? "destructive" : "outline"}
-                      size="icon"
-                      className={`shrink-0 ${isListening ? "animate-pulse" : ""}`}
-                      disabled={isStreaming || completed}
-                    >
-                      {isListening ? (
-                        <MicOff className="h-4 w-4" />
-                      ) : (
-                        <Mic className="h-4 w-4" />
-                      )}
-                    </Button>
-                  )}
-                  <Textarea
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder={
-                      completed
-                        ? "Interview finished"
-                        : isStreaming
-                          ? "AI is responding..."
-                          : isListening
-                            ? "🎙 Listening..."
-                            : "Type your answer... (Enter to send)"
-                    }
-                    className="min-h-[60px] resize-none flex-1"
-                    disabled={isStreaming || completed}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        sendAnswer();
-                      }
+                onEnd={endInterview}
+                    onRecordingComplete={(url, type) => {
+                      console.log(`${type} recording saved:`, url);
                     }}
                   />
+                </div>
+              )}
+            </div>
+
+            {/* Shared completion banner and answer input for every mode */}
+              {completed && (
+                <div className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3">
+                  <span className="flex items-center gap-2 text-sm text-foreground">
+                    <CheckCircle2 className="h-4 w-4 text-primary" /> The
+                    interview is over. Open the results to see your scores.
+                  </span>
                   <Button
-                    onClick={sendAnswer}
-                    disabled={!input.trim() || isStreaming || completed}
-                    className="gradient-primary text-primary-foreground border-0 hover:opacity-90 shrink-0"
-                    size="icon"
+                    size="sm"
+                    onClick={endInterview}
+                    className="gradient-primary text-primary-foreground border-0 hover:opacity-90"
                   >
-                    {isStreaming ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
+                    View Results
                   </Button>
                 </div>
-              </>
-            )}
+              )}
+
+              {/* Input */}
+              <div className="flex gap-2 items-end">
+                {voiceMode && sttSupported && (
+                  <Button
+                    onClick={() =>
+                      isListening ? stopListening() : startListening()
+                    }
+                    variant={isListening ? "destructive" : "outline"}
+                    size="icon"
+                    className={`shrink-0 ${isListening ? "animate-pulse" : ""}`}
+                    disabled={isStreaming || completed}
+                  >
+                    {isListening ? (
+                      <MicOff className="h-4 w-4" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
+                  </Button>
+                )}
+                <Textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={
+                    completed
+                      ? "Interview finished"
+                      : isStreaming
+                        ? "AI is responding..."
+                        : isListening
+                          ? "🎙 Listening..."
+                          : "Type your answer... (Enter to send)"
+                  }
+                  className="min-h-[60px] resize-none flex-1"
+                  disabled={isStreaming || completed}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      sendAnswer();
+                    }
+                  }}
+                />
+                <Button
+                  onClick={sendAnswer}
+                  disabled={!input.trim() || isStreaming || completed}
+                  className="gradient-primary text-primary-foreground border-0 hover:opacity-90 shrink-0"
+                  size="icon"
+                >
+                  {isStreaming ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+
           </>
         )}
       </main>
